@@ -125,7 +125,7 @@ def load_credentials():
         api_id = int(os.environ["TG_API_ID"])
     except ValueError:
         sys.exit("TG_API_ID harus berupa angka.")
-    session = os.getenv("TG_SESSION", "sorot")
+    session = os.getenv("TG_SESSION") or "sorot"  # kosong di .env = default, sama seperti dashboard
     return api_id, os.environ["TG_API_HASH"], str(BASE_DIR / session)
 
 

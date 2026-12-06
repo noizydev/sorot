@@ -56,7 +56,7 @@ SOROT/
 ├── research/               # skrip laporan riset HTML + hasil pencarian kandidat kanal
 ├── transparency/
 │   └── heads.jsonl         # tree head Merkle, jangkar publik untuk audit label risiko
-├── tests/                  # 114 pengujian otomatis (tanpa jaringan dan tanpa login)
+├── tests/                  # 138 pengujian otomatis (tanpa jaringan dan tanpa login)
 ├── data/                   # hasil pengumpulan dan analisis (tidak ikut repo)
 ├── reports/                # keluaran laporan (tidak ikut repo)
 └── logs/                   # log proses (tidak ikut repo)
@@ -85,8 +85,18 @@ Urutan pemakaian lengkap:
 ```
 
 Run pertama `collect.py` meminta nomor HP dan OTP di terminal lalu membuat `sorot.session`. File session
-setara akses penuh ke akun Telegram: jangan dibagikan atau di-commit. Setelah session ada, semua langkah
-juga bisa dijalankan dari halaman **Jalankan pipeline** di dashboard.
+setara akses penuh ke akun Telegram: jangan dibagikan atau di-commit.
+
+Setup juga bisa dilakukan dari dashboard setelah `.env` terisi. Jalankan `streamlit run app.py`, lalu buka
+halaman **Jalankan pipeline**:
+
+1. **Login Telegram**: masukkan nomor HP, kode OTP, dan sandi verifikasi dua langkah bila akun memakainya.
+   Selama login, dashboard memakai session sementara `sorot.login.session`. Session itu baru menjadi
+   `sorot.session` setelah login berhasil. Nomor, kode, dan sandi tidak disimpan.
+2. **Unggah PDF KSEI** (tab *5 · Kepemilikan & risiko*): unggah lampiran data dan surat pengantarnya.
+   Jenis dan tanggal terbitnya ditebak dari nama file dan isi surat pengantar, bisa dikoreksi, lalu
+   disimpan dengan nama standar ke `data/shareholders/pdf/`.
+3. Jalankan tab 1 sampai 5 berurutan.
 
 ## Dashboard
 
@@ -104,7 +114,7 @@ Server hanya mendengarkan `localhost` (lihat `.streamlit/config.toml`). Halaman 
 | Kepemilikan & risiko | Label risiko | Peringkat skor, alasan per poin, verifikasi bukti inklusi, audit seluruh log |
 | | Free float efektif | Free float proksi vs efektif, kelompok terpecah, pemilik akhir, hasil entity resolution |
 | | Ambang 1% | Pemegang yang keluar tepat di bawah 1%, riwayat per emiten, koreksi data bitemporal |
-| Operasional | Jalankan pipeline | Tombol pengumpulan, harga, analisis, laporan riset, kepemilikan; log tampil langsung |
+| Operasional | Jalankan pipeline | Login Telegram (OTP), unggah PDF KSEI, tombol pengumpulan, harga, analisis, laporan riset, kepemilikan; log tampil langsung |
 | | Kelola & ekspor | Edit daftar kanal, ticker, dan `config.yaml` dengan validasi dan cadangan `.bak`; unduh CSV/ZIP/GEXF/HTML |
 
 Hanya satu proses pipeline berjalan pada satu waktu.
@@ -176,7 +186,9 @@ membangun ulang tabelnya di `messages.db`:
 
 Sumber: PDF **"Pemegang Saham di atas 1% (KSEI)"** dari Pengumuman BEI (sejak Maret 2026). Simpan lampiran
 data sebagai `data/shareholders/pdf/YYYYMMDD_lamp1_data.pdf` dan surat pengantarnya sebagai
-`YYYYMMDD_pengantar.pdf` (berisi waktu terbit, nomor pengumuman, dan nomor yang dikoreksi).
+`YYYYMMDD_pengantar.pdf` (berisi waktu terbit, nomor pengumuman, dan nomor yang dikoreksi). YYYYMMDD adalah
+tanggal terbit pengumuman. Cara lain: unggah lewat panel **Unggah PDF KSEI dari komputer** di halaman
+Jalankan pipeline, yang menamai file secara otomatis.
 
 ```bash
 .venv/Scripts/python ownership.py all      # import -> freefloat -> threshold -> risk (+ publikasi ke log)
@@ -229,7 +241,7 @@ Semua parameter ada di `config.yaml`; path relatif dihitung dari folder file ter
 ## Pengujian dan kualitas kode
 
 ```bash
-.venv/Scripts/python -m pytest -q    # 114 tes, tanpa jaringan dan tanpa login
+.venv/Scripts/python -m pytest -q    # 138 tes, tanpa jaringan dan tanpa login
 ruff check .                         # lint, aturan di pyproject.toml (pip install ruff)
 ```
 
