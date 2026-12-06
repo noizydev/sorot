@@ -64,23 +64,17 @@ python -m venv .venv
 .venv\Scripts\python -m pytest -q
 ```
 
-Perintah terakhir menjalankan 114 tes tanpa jaringan dan tanpa login, untuk memastikan pemasangan benar.
+Perintah terakhir menjalankan 138 tes tanpa jaringan dan tanpa login, untuk memastikan pemasangan benar.
 
-### 2.3 Login Telegram (sekali saja, lewat terminal)
+### 2.3 Mengisi kredensial Telegram (`.env`)
 
-Login butuh kode OTP yang dikirim ke HP, jadi harus dilakukan dari terminal, bukan dari dashboard.
+1. Buka https://my.telegram.org, masuk, lalu pilih menu **API development tools** untuk mendapatkan
+   `api_id` dan `api_hash`.
+2. Salin `.env.example` menjadi `.env`, lalu isi `TG_API_ID` (angka) dan `TG_API_HASH`.
+3. `TG_SESSION` boleh dibiarkan kosong. Kosong berarti nama session bawaan `sorot` (berkas `sorot.session`).
 
-1. Salin `.env.example` menjadi `.env`, lalu isi `TG_API_ID` dan `TG_API_HASH`.
-2. Jalankan pengambilan kecil, lalu masukkan nomor HP dan kode OTP saat diminta:
-
-   ```powershell
-   .venv\Scripts\python collect.py --channel wigunainvestment --limit 5
-   ```
-
-3. Berkas `sorot.session` akan terbentuk. Setelah itu tombol pengumpulan di dashboard bisa dipakai.
-
-Tanpa `.env` dan `sorot.session`, dashboard dan analisis tetap jalan dari data di folder `data/`. Hanya
-pengumpulan pesan baru yang butuh login.
+Ini satu-satunya langkah setup yang harus dilakukan di luar dashboard selain pemasangan (2.2) dan
+menjalankan dashboard (2.4). Login Telegram dan pengunggahan PDF KSEI dilakukan dari dashboard.
 
 ### 2.4 Membuka dashboard
 
@@ -90,6 +84,42 @@ pengumpulan pesan baru yang butuh login.
 
 Buka http://localhost:8501 di browser. Server hanya mendengarkan `localhost` (diatur di
 `.streamlit/config.toml`) karena data berisi pesan hasil pengumpulan.
+
+### 2.5 Login Telegram (sekali saja, dari dashboard)
+
+Buka halaman **Jalankan pipeline**. Bila `.env` sudah lengkap tetapi belum ada session, panel
+**Login Telegram** muncul di bawah metrik status.
+
+1. Isi **Nomor HP**, boleh `081234567890` atau `+6281234567890`, lalu klik **Kirim kode**.
+2. Telegram mengirim kode OTP ke aplikasi Telegram (atau lewat SMS). Isi **Kode OTP**, lalu klik **Masuk**.
+3. Bila akun memakai verifikasi dua langkah, muncul kolom **Sandi verifikasi dua langkah**. Isi sandinya,
+   lalu klik **Masuk** lagi.
+4. Bila login berhasil, muncul pesan hijau dan metrik "Session Telegram" menjadi "sudah login". Tombol
+   **Kumpulkan pesan** sekarang aktif.
+
+Bila salah langkah atau kode kedaluwarsa, klik **Ulangi dari awal**. Kesalahan ditampilkan dalam Bahasa
+Indonesia, misalnya kode salah atau kedaluwarsa, terlalu sering mencoba (dengan lama tunggu), API ID salah,
+nomor belum terdaftar, atau tidak bisa terhubung ke Telegram.
+
+Cara kerjanya:
+
+- Selama login, dashboard memakai session sementara `sorot.login.session`. Berkas itu baru diganti nama
+  menjadi `sorot.session` setelah login benar-benar berhasil. Membatalkan atau mengulang login menghapus
+  session sementara, tetapi tidak menyentuh session utama.
+- Nomor HP, kode OTP, dan sandi tidak disimpan. Yang tersimpan hanya berkas session di folder proyek.
+- Login hanya untuk membaca kanal publik: tidak join kanal dan tidak mengirim pesan.
+
+Bila `.env` belum ada atau belum lengkap, panel login tidak muncul. Yang muncul adalah peringatan berisi
+petunjuk my.telegram.org, dan metrik "Kredensial (.env)" bernilai "belum ada" atau "belum lengkap".
+
+Alternatif lewat terminal: jalankan pengambilan kecil, lalu masukkan nomor HP dan kode OTP saat diminta.
+
+```powershell
+.venv\Scripts\python collect.py --channel wigunainvestment --limit 5
+```
+
+Tanpa `.env` dan `sorot.session`, dashboard dan analisis tetap jalan dari data di folder `data/`. Hanya
+pengumpulan pesan baru yang butuh login.
 
 ---
 
@@ -119,7 +149,7 @@ Urutannya dalam kata-kata:
 | 2 | Perbarui harga | `fetch_prices.py` | `inputs/idx_tickers.csv` | `inputs/prices.csv` (harga dan volume harian) |
 | 3 | Analisis promosi | `analyze.py` | `messages`, `idx_tickers.csv`, `prices.csv`, `config.yaml` | Tabel `mentions`, `dup_clusters`, `dup_members`, `graph_edges`, `bursts` (plus rasio volume) |
 | 4 | Laporan riset (opsional) | `research/*.py` | Hasil tahap 3 | `reports/laporan_riset_sorot.html` |
-| 5 | Kepemilikan dan risiko | `ownership.py all` | PDF KSEI di `data/shareholders/pdf/`, hasil tahap 3 | `data/ownership.db` (kepemilikan bitemporal, entitas, free float, kejadian ambang, label risiko) dan entri baru di transparency log |
+| 5 | Kepemilikan dan risiko | `ownership.py all` | PDF KSEI di `data/shareholders/pdf/` (diunggah lewat dashboard atau disalin manual), hasil tahap 3 | `data/ownership.db` (kepemilikan bitemporal, entitas, free float, kejadian ambang, label risiko) dan entri baru di transparency log |
 | 6 | Baca hasil | `app.py` | Semua di atas | Delapan halaman dashboard |
 
 Tahap 5 memakai hasil tahap 3 untuk sinyal promosi Telegram. Bila tahap 3 dijalankan ulang (misalnya
@@ -130,17 +160,24 @@ setelah pesan baru masuk), jalankan juga **Hitung ulang label risiko** supaya la
 Saat `data/messages.db` belum ada, halaman analisis menampilkan peringatan "Belum ada data" dan tautan
 **Ke Jalankan pipeline**. Langkahnya:
 
-1. Selesaikan login Telegram (bagian 2.3).
-2. Buka **Kelola & ekspor > Kanal**, periksa daftar kanal, lalu simpan.
-3. Buka **Jalankan pipeline**, lalu jalankan tab-tabnya berurutan:
+1. Isi `.env` (bagian 2.3) dan buka dashboard (bagian 2.4).
+2. Di **Jalankan pipeline**, login Telegram lewat panel **Login Telegram** (bagian 2.5).
+3. Buka **Kelola & ekspor > Kanal**, periksa daftar kanal, lalu simpan.
+4. Unduh pengumuman **Pemegang Saham di atas 1% (KSEI)** dari situs BEI: lampiran data dan surat
+   pengantarnya.
+5. Kembali ke **Jalankan pipeline**, lalu jalankan tab-tabnya berurutan:
    1. **1 · Kumpulkan pesan**: pilih tanggal "Sejak", biarkan batas 0 untuk tanpa batas.
    2. **2 · Perbarui harga**: mulai minimal 20 hari bursa sebelum pesan pertama supaya baseline volume
       terbentuk.
    3. **3 · Analisis**: biarkan kelima langkah terpilih.
-   4. **5 · Kepemilikan & risiko**: taruh dulu PDF KSEI di `data/shareholders/pdf/`, lalu klik
-      **Impor + hitung semua**.
+   4. **5 · Kepemilikan & risiko**: buka panel **Unggah PDF KSEI dari komputer** (terbuka otomatis saat
+      folder PDF masih kosong), unggah PDF dari langkah 4, periksa tabel tebakan, klik **Simpan ke folder**,
+      lalu klik **Impor + hitung semua**.
    5. **4 · Laporan riset**, bila perlu laporan HTML.
-4. Buka **Ringkasan**. Semua halaman sekarang berisi data.
+6. Buka **Ringkasan**. Semua halaman sekarang berisi data.
+
+Semua langkah di atas berjalan di dashboard. Terminal hanya dibutuhkan untuk pemasangan, mengisi `.env`, dan
+menjalankan `streamlit run app.py`.
 
 ### 3.3 Pemakaian rutin (pembaruan berkala)
 
@@ -148,7 +185,7 @@ Saat `data/messages.db` belum ada, halaman analisis menampilkan peringatan "Belu
 |---|---|
 | Ingin pesan terbaru | Tab 1 (hanya pesan baru yang diambil), lalu tab 3, lalu **Hitung ulang label risiko** di tab 5 |
 | Harga sudah lama | Tab 2, lalu tab 3 dengan langkah `prices` saja |
-| BEI menerbitkan daftar pemegang 1% baru atau koreksinya | Taruh PDF baru di folder, lalu **Impor + hitung semua** di tab 5 |
+| BEI menerbitkan daftar pemegang 1% baru atau koreksinya | Unggah PDF baru lewat panel **Unggah PDF KSEI dari komputer** di tab 5 (atau salin ke folder PDF), lalu **Impor + hitung semua** |
 | Mengubah daftar ticker | Simpan di Kelola & ekspor, lalu tab 3 (minimal `mentions` dan langkah sesudahnya) |
 | Mengubah parameter `config.yaml` | Simpan di Kelola & ekspor, lalu tab 3 dan tab 5 |
 | Ingin memastikan log label tidak diubah | **Audit transparency log** di tab 5, atau tampilan Audit log di Label risiko |
@@ -492,16 +529,33 @@ Tombol tampilan: **Kejadian**, **Riwayat emiten**, **Koreksi data (bitemporal)**
 
 ### 5.7 Jalankan pipeline
 
-**Tujuan:** menjalankan semua skrip pengolahan dari dashboard tanpa membuka terminal.
+**Tujuan:** login Telegram, memasukkan PDF KSEI, dan menjalankan semua skrip pengolahan dari dashboard
+tanpa membuka terminal.
 
 **Status di atas:**
 
-- Kredensial (.env): ada atau belum ada.
+- Kredensial (.env): ada, belum lengkap (berkas ada tetapi `TG_API_ID`/`TG_API_HASH` kosong atau salah
+  format), atau belum ada.
 - Session Telegram: sudah login atau belum login.
 - Pesan tersimpan.
 - Pengambilan terakhir (WIB).
 
-Bila kredensial atau session belum ada, muncul petunjuk login lewat terminal (bagian 2.3).
+**Di bawah status**, tergantung keadaan:
+
+| Keadaan | Yang muncul |
+|---|---|
+| `.env` belum ada atau belum lengkap | Peringatan berisi penyebabnya dan petunjuk mengisi `.env` dari my.telegram.org (menu *API development tools*), lalu muat ulang halaman |
+| `.env` lengkap, belum ada session | Panel **Login Telegram** (langkahnya di bagian 2.5), ditambah keterangan alternatif lewat terminal |
+| Login baru saja berhasil | Pesan hijau "Login Telegram berhasil" |
+| `.env` dan session lengkap | Tidak ada panel tambahan |
+
+Panel **Login Telegram** berjalan bertahap:
+1. **Nomor HP** lalu **Kirim kode**;
+2. **Kode OTP** lalu **Masuk**;
+3. bila diminta, **Sandi verifikasi dua langkah** lalu **Masuk**.
+
+Tombol **Ulangi dari awal** membatalkan login dan kembali ke langkah nomor HP. Kesalahan tampil sebagai kotak
+merah di dalam panel.
 
 **Panel Proses:**
 
@@ -521,11 +575,49 @@ Bila kredensial atau session belum ada, muncul petunjuk login lewat terminal (ba
 | | Panel lipat "Bangun ulang daftar ticker dari pesan" | **Validasi ticker** (sekitar 15 menit) | `research/validate_tickers.py`: memeriksa setiap token 4 huruf kapital yang sering muncul ke Yahoo Finance, lalu menulis ulang `idx_tickers.csv` dan `prices.csv` |
 | **3 · Analisis** | Langkah: `mentions`, `dedup`, `graph`, `bursts`, `prices` (bawaan: semua) | **Jalankan analisis** | `analyze.py --steps ...` |
 | **4 · Laporan riset** | Tidak ada | **Bangun laporan riset** (butuh tabel `bursts` dan `graph_edges`), lalu **Unduh laporan HTML** | `research_data.py`, `research_kinds.py`, `build_report.py` |
-| **5 · Kepemilikan & risiko** | Jumlah PDF di folder dan dokumen yang sudah diimpor ditampilkan | **Impor + hitung semua** | `ownership.py all` |
+| **5 · Kepemilikan & risiko** | Panel lipat **Unggah PDF KSEI dari komputer** (rincian di bawah) | **Simpan ke folder** | Menyimpan PDF ke `data/shareholders/pdf/` dengan nama standar |
+| | Jumlah PDF di folder dan dokumen yang sudah diimpor ditampilkan | **Impor + hitung semua** | `ownership.py all` |
 | | | **Hitung ulang label risiko** (memakai data kepemilikan yang ada dan hasil analisis Telegram terbaru) | `ownership.py risk` |
 | | | **Audit transparency log** | `ownership.py verify` |
 
-Catatan tab 5: PDF diberi nama `YYYYMMDD_lamp1_data.pdf` dengan surat pengantar `YYYYMMDD_pengantar.pdf`.
+**Panel "Unggah PDF KSEI dari komputer" (tab 5):**
+
+Panel ini terbuka otomatis bila folder PDF masih kosong.
+
+1. Unduh pengumuman **Pemegang Saham di atas 1% (KSEI)** dari situs BEI. Unggah lampiran data dan surat
+   pengantarnya sekaligus; boleh lebih dari satu pengumuman.
+2. SOROT menebak jenis dan tanggal terbit setiap berkas, lalu menampilkannya di tabel yang bisa dikoreksi
+   (kolom File diunggah, Jenis, Tanggal terbit).
+   - **Jenis**: dari kata di nama berkas ("pengantar", "surat", atau "cover" berarti surat pengantar;
+     "lamp" atau "data" berarti lampiran data). Bila nama berkas tidak membantu, dari jumlah halaman: 3
+     halaman atau kurang dianggap surat pengantar.
+   - **Tanggal terbit**: dari tanggal 8 digit di nama berkas (misalnya `20260415`), atau dari isi surat
+     pengantar. Bila hanya ada satu surat pengantar bertanggal, lampiran yang belum bertanggal diberi
+     tanggal yang sama supaya berpasangan.
+3. Periksa baris **Akan disimpan sebagai**, misalnya `20260415_lamp1_data.pdf` dan `20260415_pengantar.pdf`.
+   YYYYMMDD adalah tanggal terbit pengumuman.
+4. Klik **Simpan ke folder**. Berkas ditulis ke `data/shareholders/pdf/`, pengunggah dikosongkan, dan muncul
+   pesan berapa berkas yang disimpan.
+5. Klik **Impor + hitung semua** untuk memprosesnya.
+
+Aturan penyimpanan:
+
+- Semua berkas diperiksa dulu. Bila ada satu saja kesalahan, **tidak ada berkas yang ditulis**. Kesalahan yang
+  dicek:
+  - jenis belum dipilih;
+  - tanggal terbit kosong;
+  - berkas bukan PDF;
+  - dua berkas akan disimpan dengan nama yang sama;
+  - nama tujuan sudah dipakai berkas lain yang isinya berbeda. Koreksi dari BEI terbit di tanggal lain, jadi
+    periksa lagi tanggal terbitnya.
+- Berkas yang isinya identik dengan yang sudah ada di folder dilewati.
+- Lampiran data tanpa surat pengantar tetap disimpan, tetapi muncul peringatan: waktu terbitnya akan diambil
+  dari tanggal di nama berkas.
+- Nama berkas asli hanya dipakai untuk menebak, tidak pernah dipakai sebagai lokasi penyimpanan.
+
+Cara lain: salin PDF langsung ke `data/shareholders/pdf/` dengan nama `YYYYMMDD_lamp1_data.pdf` dan
+`YYYYMMDD_pengantar.pdf`.
+
 Impor pertama membaca setiap PDF sekitar 80 detik per berkas. Impor berikutnya memakai cache per sha256,
 jadi PDF yang sama tidak dibaca dua kali.
 
@@ -710,6 +802,7 @@ Opsi `collect.py` lainnya:
 | `config.yaml` | Semua parameter analisis | Ya |
 | `transparency/heads.jsonl` | Tree head Merkle (jangkar publik) | Ya |
 | `.env`, `sorot.session` | Kredensial dan sesi Telegram | **Tidak, rahasia** |
+| `sorot.login.session` | Session sementara selama login dari dashboard; hilang setelah login berhasil atau diulang | **Tidak, rahasia** |
 | `data/messages.db` | Pesan (sudah disamarkan) dan tabel analisis | Tidak |
 | `data/raw/` | Salinan mentah pesan per kanal, **tanpa penyamaran** | Tidak, jangan dibagikan |
 | `data/ownership.db` | Kepemilikan, entitas, free float, ambang, label | Tidak |
@@ -726,12 +819,17 @@ Opsi `collect.py` lainnya:
 | Gejala | Penyebab | Yang dilakukan |
 |---|---|---|
 | Semua halaman analisis menampilkan "Belum ada data" | `data/messages.db` belum ada | Jalankan tab 1 di Jalankan pipeline, atau salin folder `data/` dari komputer lama |
-| Tombol **Kumpulkan pesan** abu-abu | `.env` atau `sorot.session` belum ada, atau ada proses lain berjalan | Ikuti bagian 2.3, atau tunggu proses selesai |
+| Tombol **Kumpulkan pesan** abu-abu | `.env` atau `sorot.session` belum ada, atau ada proses lain berjalan | Isi `.env` (bagian 2.3) dan login (bagian 2.5), atau tunggu proses selesai |
+| Panel Login Telegram tidak muncul | `.env` belum ada atau belum lengkap, atau session sudah ada | Baca peringatan di bawah metrik; lengkapi `.env` lalu muat ulang halaman |
+| "Kode OTP salah" atau "kedaluwarsa" | Kode keliru atau terlalu lama dimasukkan | Masukkan ulang, atau klik **Ulangi dari awal** untuk meminta kode baru |
+| "Terlalu sering mencoba. Tunggu ... detik" | Batas permintaan Telegram (flood wait) | Tunggu sesuai lama yang disebut, lalu ulangi |
+| "`TG_API_ID`/`TG_API_HASH` tidak dikenali Telegram" | Isi `.env` salah | Salin ulang dari my.telegram.org, lalu muat ulang halaman |
+| "Tidak ada file yang disimpan" saat unggah PDF | Ada berkas tanpa jenis atau tanggal, bukan PDF, atau nama tujuannya bentrok | Perbaiki baris yang disebut di pesan, lalu klik **Simpan ke folder** lagi |
 | "Tabel analisis belum ada (...)" | Langkah analisis itu belum dijalankan | Tab 3 di Jalankan pipeline |
 | Grafik Jelajah saham tanpa harga | Harga ticker itu belum ada di `prices.csv` | Tab 2, lalu tab 3 langkah `prices` |
 | Kolom Volume H+1 kosong | Tanggal H+1 belum ada di data harga, atau baseline 20 hari belum terpenuhi | Perbarui harga dengan tanggal mulai lebih awal |
 | Label risiko tidak berubah setelah pesan baru | Label dihitung terpisah dari analisis | **Hitung ulang label risiko** di tab 5 |
-| Halaman Label risiko kosong | `ownership.py` belum dijalankan atau folder PDF kosong | Taruh PDF KSEI di `data/shareholders/pdf/`, lalu **Impor + hitung semua** |
+| Halaman Label risiko kosong | `ownership.py` belum dijalankan atau folder PDF kosong | Unggah PDF KSEI lewat panel **Unggah PDF KSEI dari komputer** di tab 5, lalu **Impor + hitung semua** |
 | Kotak merah di Bukti transparency log | Log terhapus, tidak lengkap, atau skor di database berbeda dari log | Jalankan **Audit transparency log**; jangan menyunting `log.jsonl` atau `heads.jsonl` secara manual |
 | Ticker yang jelas kata umum ikut terhitung | Kode belum ditandai ambigu | Centang Ambigu di Kelola & ekspor > Ticker, lalu analisis ulang `mentions` |
 | Dua pemegang berbeda tergabung keliru | Kecocokan nama kabur | Tambahkan pasangan di `inputs/entity_aliases.csv`, lalu jalankan ulang kepemilikan |
@@ -747,6 +845,8 @@ Opsi `collect.py` lainnya:
 - Identitas pengirim tidak disimpan. Nomor telepon dan email di teks pesan disamarkan saat pengumpulan.
 - Kredensial tidak pernah dicetak atau ditulis ke log. `.env` dan `*.session` tidak boleh dibagikan atau
   di-commit; berkas session setara dengan akses penuh ke akun Telegram.
+- Saat login dari dashboard, nomor HP, kode OTP, dan sandi verifikasi dua langkah tidak disimpan. Pesan
+  kesalahan login tidak pernah menampilkan isi kredensial.
 - `data/raw/` berisi teks pesan tanpa penyamaran. Jangan unggah ke tempat publik.
 - Data kepemilikan berasal dari pengumuman resmi BEI. Di materi publik, samarkan nama pemegang perorangan.
 - Dashboard hanya bisa dibuka dari komputer sendiri (`localhost`).
