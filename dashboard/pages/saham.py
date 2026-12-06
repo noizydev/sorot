@@ -20,7 +20,11 @@ if tt.empty:
 
 labels = {r["ticker"]: ui.ticker_label(r) for r in tt.to_dict("records")}
 options = list(labels)
-preset = st.session_state.pop("ticker", None) or st.query_params.get("ticker")
+# Ticker dari halaman lain (open_ticker) selalu dipakai. Ticker di URL hanya dipakai saat halaman baru dibuka;
+# setelah itu pilihan di selectbox yang berlaku, kalau tidak URL lama akan menimpa pilihan pengguna.
+preset = st.session_state.pop("ticker", None)
+if preset is None and "saham_ticker" not in st.session_state:
+    preset = st.query_params.get("ticker")
 if preset in labels:
     st.session_state["saham_ticker"] = preset
 

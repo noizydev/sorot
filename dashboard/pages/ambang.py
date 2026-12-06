@@ -33,7 +33,7 @@ if view == "Kejadian":
     k[2].metric("Dengan pola penguat", ui.fmt_int((near["score"] >= 2).sum()))
     k[3].metric("Terjelaskan dilusi", ui.fmt_int((ev["status"] == "terjelaskan_dilusi").sum()))
     f1, f2 = st.columns([2, 3])
-    status = f1.multiselect("Status", ["tepat_di_bawah_ambang", "terjelaskan_dilusi", "keluar"],
+    status = f1.multiselect("Status", ["tepat_di_bawah_ambang", "terjelaskan_dilusi", "pindah_utuh", "keluar"],
                             default=["tepat_di_bawah_ambang"], key="amb_status")
     q = f2.text_input("Cari ticker/nama", key="amb_q").strip().upper()
     v = ev[ev["status"].isin(status)] if status else ev
